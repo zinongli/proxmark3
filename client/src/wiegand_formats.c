@@ -1717,11 +1717,21 @@ bool decode_wiegand(uint32_t top, uint32_t mid, uint32_t bot, int n) {
         wiegand_message_t packed = initialize_message_object(top, mid, bot, n);
         res = HIDTryUnpack(&packed);
     } else {
-        wiegand_message_t packed = initialize_message_object(top, mid, bot, n); // 26-37 bits
-        res = HIDTryUnpack(&packed);
+        // Get the maximum possible length from header detection
+        wiegand_message_t temp = initialize_message_object(top, mid, bot, 0);
+        uint8_t max_length = get_length_from_header(&temp);
+        
+        // Try all lengths from 26 up to the detected maximum length
+        for (uint8_t length = 26; length <= max_length; length++) {
+            wiegand_message_t packed = initialize_message_object(top, mid, bot, length);
+            if (HIDTryUnpack(&packed)) {
+                res = true;
+            }
+        }
 
+        // Keep the original preamble bit logic as fallback
         PrintAndLogEx(INFO, "Trying with a preamble bit...");
-        packed.Length += 1;
+        wiegand_message_t packed = initialize_message_object(top, mid, bot, max_length + 1);
         res |= HIDTryUnpack(&packed);
     }
 
